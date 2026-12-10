@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta content="width=device-width,initial-scale=1.0,viewport-fit=cover" name="viewport">
+<meta content="#F4F6FB" name="theme-color">
+<title>My money · 到手工资工作台</title>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F6FB;--panel:#FFFFFF;--panel-2:#EEF2F9;--line:#DCE3EF;
+  --text:#1B2438;--text-2:#4B5872;--text-3:#5F6C86;
+  --accent:#3B5BDB;--accent-soft:rgba(59,91,219,.10);
+  --pos:#067049;--neg:#C5231C;--warn:#966000;
+  --font:Inter,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --r:14px;--r-sm:9px;
+  --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.4,.5,1);
+  --t:220ms;--t-fast:140ms;
+  --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:var(--font);color:var(--text);background:var(--bg);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.app{height:100vh;height:100dvh;display:flex;flex-direction:column}
+
+/* 顶栏 */
+.top{padding:calc(16px + var(--safe-t)) 32px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px;flex:0 0 auto}
+.top h1{font-size:20px;font-weight:800;letter-spacing:-.03em}
+.top h1 .dot{color:var(--accent)}
+.top .sub{font-size:12px;color:var(--text-3);margin-top:3px;font-variant-numeric:tabular-nums}
+.top-actions{display:flex;gap:8px}
+.icon-btn{border:1px solid var(--line);background:var(--panel);border-radius:var(--r-sm);width:40px;height:40px;display:grid;place-items:center;transition:background var(--t-fast)}
+.icon-btn:hover{background:var(--panel-2)}
+.icon-btn svg{width:19px;height:19px;fill:none;stroke:var(--text-2);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+/* 主体：左右工作台 */
+.work{flex:1;display:grid;grid-template-columns:340px minmax(0,1fr);min-height:0;transition:grid-template-columns .36s var(--ease),grid-template-rows .36s var(--ease)}
+/* ===== 参数面板收起 / 展开 ===== */
+body.side-collapsed .work{grid-template-columns:0px minmax(0,1fr)}
+.panel-l{transition:padding .36s var(--ease),border-color .24s ease}
+.panel-l>*{transition:opacity .2s ease .06s}
+body.side-collapsed .panel-l{padding-left:0;padding-right:0;border-right-color:transparent;overflow:hidden}
+body.side-collapsed .panel-l>*{opacity:0;pointer-events:none;transition:opacity .15s ease}
+.collapse-btn{position:fixed;left:0;bottom:20px;z-index:150;display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid var(--line);border-left:0;border-radius:0 var(--r-sm) var(--r-sm) 0;background:var(--panel);color:var(--text-2);box-shadow:0 6px 18px rgba(27,36,56,.10);cursor:pointer;transition:transform .2s var(--ease),box-shadow .2s,color .2s,background .2s}
+.collapse-btn:hover{color:var(--accent);background:var(--panel-2);transform:translateX(3px);box-shadow:0 8px 22px rgba(59,91,219,.16)}
+.collapse-btn:active{transform:translateX(1px) scale(.96)}
+.collapse-btn:focus-visible{outline-offset:2px}
+.collapse-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .34s var(--ease)}
+body.side-collapsed .collapse-btn svg{transform:rotate(180deg)}
+.panel-l{border-right:1px solid var(--line);overflow-y:auto;padding:26px 24px 40px;background:var(--panel)}
+.panel-r{overflow-y:auto;padding:26px 32px 60px}
+.panel-l::-webkit-scrollbar,.panel-r::-webkit-scrollbar{width:8px}
+.panel-l::-webkit-scrollbar-thumb,.panel-r::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px}
+
+.sec-title{font-size:11px;color:var(--text-3);font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-bottom:14px}
+.field{margin-bottom:18px}
+.field label{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--text-2);margin-bottom:8px}
+.field label b{color:var(--text);font-family:var(--mono);font-weight:600}
+select,input[type=number]{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;outline:none;font-family:var(--mono);font-variant-numeric:tabular-nums;transition:border-color var(--t-fast)}
+select:focus,input:focus{border-color:var(--accent)}
+select{color:var(--accent);font-weight:700;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath fill='%233B5BDB' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+
+/* 绩效滑块 */
+.coef-val{font-family:var(--mono);font-size:24px;font-weight:700;color:var(--accent)}
+input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:6px;border-radius:99px;background:var(--line);outline:none;margin:6px 0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;background:var(--accent);cursor:pointer;box-shadow:0 0 0 5px var(--accent-soft)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:var(--accent);cursor:pointer}
+.ticks{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--text-3);margin-top:2px}
+
+.stepper{display:flex;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden}
+.stepper button{width:42px;height:42px;border:0;background:transparent;color:var(--text-2);font-size:19px;transition:background var(--t-fast)}
+.stepper button:hover{background:var(--panel-2);color:var(--accent)}
+.stepper input{flex:1;text-align:center;border:0;background:transparent;font-size:15px;font-weight:700;min-width:0}
+.hint{font-size:12px;color:var(--text-3);line-height:1.6;margin-top:8px}
+.hint.ok{color:var(--pos)}
+
+/* 结果区 */
+.hero{background:linear-gradient(140deg,#EEF3FF,#E2EBFF);border:1px solid rgba(27,36,56,.08);border-radius:18px;padding:28px 30px;position:relative;overflow:hidden;margin-bottom:22px}
+.hero::after{content:"";position:absolute;width:200px;height:200px;right:-50px;top:-80px;border-radius:50%;background:radial-gradient(circle,rgba(6,112,73,.10),transparent 70%)}
+.hero>*{position:relative;z-index:1}
+.hero .lab{font-size:12px;color:var(--text-2);letter-spacing:.05em}
+.hero .big{font-family:var(--mono);font-size:clamp(38px,5vw,58px);font-weight:700;line-height:1.05;margin:10px 0 4px;letter-spacing:-.04em}
+.hero .big.save{color:var(--pos)}
+.hero .big small{font-size:.4em;opacity:.8;margin-right:6px;vertical-align:.35em}
+.hero .meta{display:flex;gap:24px;margin-top:18px;padding-top:16px;border-top:1px solid rgba(27,36,56,.10);font-size:12px;color:var(--text-2)}
+.hero .meta b{font-family:var(--mono);color:var(--text);font-size:14px}
+
+/* 瀑布资金流 */
+.flow{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin-bottom:20px}
+.flow h2{font-size:15px;font-weight:700;margin-bottom:4px}
+.flow .desc{font-size:12px;color:var(--text-3);margin-bottom:18px}
+.flow-row{display:grid;grid-template-columns:132px 1fr 112px;align-items:center;gap:14px;padding:10px 0;border-top:1px solid var(--line);font-size:14px;min-height:44px}
+.flow-row:first-of-type{border-top:0}
+.flow-row .name{color:var(--text-2);display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
+.flow-row .name .nm{display:flex;align-items:center;gap:5px;line-height:1.35}
+.flow-row .name .sub{font-size:11px;color:var(--text-3);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.flow-row .track{height:8px;background:var(--bg);border-radius:99px;overflow:hidden}
+.flow-row .bar{height:100%;border-radius:99px;background:var(--accent);transition:width var(--t) var(--ease)}
+.flow-row.minus .bar{background:var(--neg)}
+.flow-row.plus .bar{background:var(--pos)}
+.flow-row .amt{text-align:right;font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
+.flow-row.plus .amt,.flow-row.minus .amt,.flow-row.total .amt{font-size:15px}
+.flow-row .amt.dim{color:var(--text-3);font-weight:500}
+.flow-row .amt.muted{color:var(--warn);font-weight:500}
+.flow-row.ot-row{background:rgba(59,91,219,.08);border-radius:var(--r-sm);margin:4px 0;border-top:0}
+.flow-row.ot-row .name{color:var(--accent);font-weight:600}
+.ot-tag{display:inline-block;font-size:10px;font-weight:600;padding:1px 7px;border-radius:99px;vertical-align:middle;white-space:nowrap}
+.ot-tag.in{background:rgba(6,112,73,.12);color:var(--pos)}
+.ot-tag.wait{background:rgba(150,96,0,.12);color:var(--warn)}
+.flow-row.total{border-top:2px solid var(--line);padding-top:14px;margin-top:6px;font-weight:700}
+.flow-row.total .amt{color:var(--pos)}
+
+/* 对比表 */
+.compare{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:22px 24px}
+.compare h2{font-size:15px;font-weight:700;margin-bottom:16px}
+.cmp{display:grid;grid-template-columns:52px 1fr 116px;gap:14px;align-items:center;padding:10px 12px;border-radius:var(--r-sm);cursor:pointer;transition:background var(--t-fast)}
+.cmp:hover{background:var(--panel-2)}
+.cmp.cur{background:var(--accent-soft)}
+.cmp .badge{width:40px;height:40px;border-radius:var(--r-sm);background:var(--panel-2);display:grid;place-items:center;font-family:var(--mono);font-weight:700;color:var(--text-2)}
+.cmp.cur .badge{background:var(--accent);color:#fff}
+.cmp .mid .lab{font-size:11px;color:var(--text-3);display:flex;justify-content:flex-start;gap:6px}
+.cmp .mid .track{height:7px;background:var(--bg);border-radius:99px;margin-top:6px;overflow:hidden}
+.cmp .mid .bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--pos));border-radius:99px;transition:width var(--t) var(--ease)}
+.cmp .right{text-align:right}
+.cmp .right b{font-family:var(--mono);font-size:16px;display:block}
+.cmp .right span{font-size:11px;color:var(--text-3)}
+
+/* 设置抽屉 */
+.drawer-mask{position:fixed;inset:0;background:rgba(27,36,56,.45);z-index:90;display:none;backdrop-filter:blur(3px)}
+.drawer-mask.show{display:block}
+.drawer{position:absolute;right:0;top:0;bottom:0;width:min(440px,92vw);background:var(--panel);border-left:1px solid var(--line);padding:24px;overflow-y:auto;transform:translateX(100%);transition:transform var(--t) var(--ease)}
+.drawer-mask.show .drawer{transform:none}
+.drawer h2{font-size:18px;font-weight:700;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center}
+.drawer .grp{margin-bottom:16px}
+.drawer .grp .t{font-size:12px;color:var(--text-3);font-weight:700;margin-bottom:10px;text-transform:uppercase;letter-spacing:.08em}
+.drawer .row{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+.drawer .row span{color:var(--text-2)}
+.drawer .row input{width:120px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-sm);padding:7px 10px;font-family:var(--mono);font-size:13px;text-align:right;outline:none}
+.drawer .row input:focus{border-color:var(--accent)}
+.drawer .acts{display:flex;gap:10px;margin-top:22px}
+.btn{border:0;border-radius:var(--r-sm);padding:12px 18px;font-weight:700;transition:filter var(--t-fast)}
+.btn-pri{background:var(--accent);color:#fff;flex:1}
+.btn-pri:hover{filter:brightness(1.1)}
+.btn-ghost{background:var(--panel-2);color:var(--text-2)}
+.close-x{border:0;background:var(--panel-2);color:var(--text-2);width:32px;height:32px;border-radius:50%;font-size:18px}
+
+/* 税弹层 */
+.tax-mask{position:fixed;inset:0;background:rgba(27,36,56,.45);z-index:95;display:none;place-items:center;backdrop-filter:blur(3px)}
+.tax-mask.show{display:grid}
+.tax{width:min(440px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:24px}
+.tax h2{font-size:17px;font-weight:700;margin-bottom:16px}
+.tax .k{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.tax .k span{color:var(--text-2)}
+.tax .k b{font-family:var(--mono)}
+.tax .total{margin-top:12px;padding:16px;background:rgba(197,35,28,.08);border-radius:var(--r-sm);text-align:center}
+.tax .total span{font-size:12px;color:var(--text-2);display:block}
+.tax .total b{font-family:var(--mono);font-size:26px;color:var(--neg)}
+
+.toast{position:fixed;left:50%;bottom:10%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:11px 22px;border-radius:var(--r-sm);font-size:13px;font-weight:600;opacity:0;transition:opacity var(--t);z-index:200;pointer-events:none}
+
+@media (max-width:860px){
+  .work{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  .panel-l{border-right:0;border-bottom:1px solid var(--line);padding:20px}
+  .panel-r{padding:20px}
+  .top{padding:calc(14px + var(--safe-t)) 20px 14px}
+  .flow-row{grid-template-columns:104px 1fr 92px;gap:8px}
+  .cmp{grid-template-columns:44px 1fr 96px;gap:10px}
+  body.side-collapsed .work{grid-template-columns:1fr;grid-template-rows:0px minmax(0,1fr)}
+  body.side-collapsed .panel-l{padding-top:0;padding-bottom:0;border-bottom-color:transparent}
+  .collapse-btn{width:34px;height:34px}
+}
+/* ===== 交互反馈增强 ===== */
+@keyframes wb-ripple{from{transform:scale(0);opacity:.5}to{transform:scale(1);opacity:0}}
+.ripple{position:absolute;border-radius:50%;background:currentColor;pointer-events:none;animation:wb-ripple .6s ease-out forwards;z-index:2}
+@keyframes wb-row-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.flow-row,.cmp{animation:wb-row-in .32s var(--ease) both}
+@keyframes wb-pop{0%{transform:scale(.82);opacity:0}60%{transform:scale(1.1);opacity:1}100%{transform:scale(1)}}
+.ot-tag{animation:wb-pop .3s var(--ease) both}
+@keyframes wb-glow{0%{text-shadow:0 0 0 rgba(59,91,219,0)}35%{text-shadow:0 0 18px rgba(59,91,219,.38)}100%{text-shadow:0 0 0 rgba(59,91,219,0)}}
+.hero .big,.hero #bigSave{animation:wb-glow .55s ease-out}
+@keyframes wb-fade{from{opacity:0}to{opacity:1}}
+.drawer-mask.show,.tax-mask.show{animation:wb-fade .2s ease}
+@keyframes wb-zoom{from{opacity:0;transform:scale(.94) translateY(10px)}to{opacity:1;transform:none}}
+.tax-mask.show .tax{animation:wb-zoom .3s var(--ease)}
+.icon-btn,.btn,.cmp,.stepper button{position:relative;overflow:hidden}
+.icon-btn{transition:background .18s,transform .18s,border-color .18s,box-shadow .18s}
+.icon-btn:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 5px 16px rgba(59,91,219,.13)}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn svg{transition:stroke .18s,transform .25s}
+.icon-btn:hover svg{stroke:var(--accent);transform:scale(1.06)}
+.cmp{transition:background .18s,transform .2s,box-shadow .2s}
+.cmp:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(27,36,56,.08)}
+.cmp:active{transform:scale(.985)}
+.cmp.cur{box-shadow:inset 0 0 0 1px rgba(59,91,219,.3)}
+.stepper button{transition:background .15s,color .15s,transform .1s}
+.stepper button:active{transform:scale(.88)}
+input[type=range]::-webkit-slider-thumb{transition:transform .18s,box-shadow .18s}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2);box-shadow:0 0 0 9px var(--accent-soft)}
+.ticks span{transition:color .2s,transform .2s}
+.ticks span.on{color:var(--accent);transform:translateY(-2px);font-weight:700}
+.flow-row .bar,.cmp .mid .bar{transition:width 520ms var(--ease)}
+/* 绩效滑块 · 滑动反馈 */
+input[type=range]{background:linear-gradient(90deg,var(--accent) 0 var(--fill,60%),var(--line) var(--fill,60%) 100%)}
+.ticks span{cursor:pointer;user-select:none;padding:3px 2px;border-radius:5px}
+.ticks span:hover{color:var(--accent);background:var(--accent-soft)}
+.flow-row:not(.ot-row):hover{background:rgba(59,91,219,.05)}
+.hint{transition:color .3s,opacity .3s}
+.field label b{display:inline-block;transition:color .25s,transform .25s}
+.field label b.val-flash{color:var(--accent);transform:scale(1.08)}
+.drawer .row input{transition:border-color .18s,box-shadow .18s}
+.drawer .row input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.toast{display:flex;align-items:center;gap:8px;overflow:hidden;transition:opacity .25s,transform .25s}
+.toast.hide{transform:translate(-50%,10px)}
+.toast .ti{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--pos);color:#fff;font-size:11px;flex:none}
+.toast .tb{position:absolute;left:0;bottom:0;height:2px;background:var(--pos);animation:wb-toast-bar 1.2s linear forwards}
+@keyframes wb-toast-bar{from{width:100%}to{width:0}}
+.hero #bigSave,.hero .big .num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* ===== MY MONEY · FINTECH REDESIGN LAYER ===== */
+:root{
+ --bg:#07111f;--panel:#0d1b2c;--panel-2:#13243a;--line:rgba(157,181,211,.16);
+ --text:#edf5ff;--text-2:#a9bad0;--text-3:#7890ad;
+ --accent:#54d6c7;--accent-soft:rgba(84,214,199,.12);
+ --pos:#5ce0ae;--neg:#ff7185;--warn:#ffc66d;
+ --r:20px;--r-sm:13px;--ease:cubic-bezier(.2,.8,.2,1);
+ color-scheme:dark;
+}
+html,body{background:radial-gradient(ellipse at 78% -12%,rgba(40,115,145,.24),transparent 42%),#07111f;color:var(--text)}
+body{font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif}
+.app{background:transparent}
+.top{padding:22px 34px;border-bottom:1px solid var(--line);background:rgba(7,17,31,.82);backdrop-filter:blur(18px)}
+.top h1{font-size:22px;letter-spacing:-.045em}
+.top h1 .dot{color:var(--accent)}
+.top .sub{color:var(--text-3);letter-spacing:.03em}
+.icon-btn{width:44px;height:44px;border-radius:14px;background:rgba(19,36,58,.85);border-color:var(--line)}
+.icon-btn:hover{background:#1a3450;border-color:rgba(84,214,199,.55);box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.icon-btn svg{stroke:var(--text-2)}
+.work{grid-template-columns:320px minmax(0,1fr)}
+.panel-l{background:rgba(11,26,43,.94);border-color:var(--line);padding:28px 24px 44px}
+.panel-r{padding:30px clamp(20px,3vw,46px) 64px}
+.sec-title{color:var(--accent);font-size:10px;letter-spacing:.18em}
+.field label{color:var(--text-2)}
+.field label b,.coef-val{color:var(--accent)}
+select,input[type=number]{background:#0a1727;border:1px solid var(--line);border-radius:12px;color:var(--text)}
+select{color:var(--accent);background-color:#0a1727}
+.stepper{background:#0a1727;border-color:var(--line);border-radius:13px}
+.stepper button{color:var(--text-2)}
+.stepper button:hover{background:#1a3450;color:var(--accent)}
+.stepper input{color:var(--text)}
+input[type=range]{background:linear-gradient(90deg,var(--accent) 0 var(--fill,60%),#23364c var(--fill,60%) 100%)}
+input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 0 5px rgba(84,214,199,.14)}
+.ticks{color:var(--text-3)}
+.hint{color:var(--text-3)}
+.hero{border:1px solid rgba(84,214,199,.2);border-radius:24px;padding:clamp(24px,3vw,38px);background:linear-gradient(120deg,#102d3b 0%,#10243a 54%,#17294b 100%);box-shadow:0 22px 60px rgba(0,0,0,.2);margin-bottom:24px}
+.hero::after{width:340px;height:340px;right:-100px;top:-160px;background:radial-gradient(circle,rgba(84,214,199,.2),transparent 68%)}
+.hero .lab{color:#a8c4d4;letter-spacing:.12em;text-transform:uppercase}
+.hero .big{font-size:clamp(44px,6vw,68px);letter-spacing:-.055em;color:#f2fffd}
+.hero .big.save{color:var(--pos)}
+.hero .meta{border-color:rgba(184,218,228,.16);color:#a9c1d1;gap:clamp(16px,3vw,36px)}
+.hero .meta b{color:#effffc}
+.flow,.compare{background:linear-gradient(160deg,rgba(15,31,50,.98),rgba(10,24,40,.98));border:1px solid var(--line);border-radius:20px;padding:24px 26px;box-shadow:0 14px 36px rgba(0,0,0,.12)}
+.flow h2,.compare h2{font-size:16px;color:#edf7ff;letter-spacing:-.02em}
+.flow .desc{color:var(--text-3)}
+.flow-row{border-color:rgba(157,181,211,.11);grid-template-columns:minmax(112px,150px) minmax(40px,1fr) minmax(90px,120px);gap:16px}
+.flow-row .name{color:var(--text-2)}
+.flow-row .name .sub{color:var(--text-3)}
+.flow-row .track,.cmp .mid .track{background:#20344a}
+.flow-row .bar{background:var(--accent)}
+.flow-row.minus .bar{background:var(--neg)}
+.flow-row.plus .bar{background:var(--pos)}
+.flow-row .amt{color:#dceafa}
+.flow-row .amt.dim{color:#8ea4bd}
+.flow-row .amt.muted{color:var(--warn)}
+.flow-row.ot-row{background:rgba(84,214,199,.09);border:1px solid rgba(84,214,199,.13)}
+.flow-row.ot-row .name{color:var(--accent)}
+.flow-row.total{border-color:rgba(157,181,211,.28)}
+.flow-row.total .amt{color:var(--pos)}
+.ot-tag.in{background:rgba(92,224,174,.13);color:var(--pos)}
+.ot-tag.wait{background:rgba(255,198,109,.13);color:var(--warn)}
+.cmp{border:1px solid transparent}
+.cmp:hover{background:#172d45}
+.cmp.cur{background:rgba(84,214,199,.09);box-shadow:inset 0 0 0 1px rgba(84,214,199,.32)}
+.cmp .badge{background:#1a3048;color:#bdd0e3;border-radius:12px}
+.cmp.cur .badge{background:var(--accent);color:#071b25}
+.cmp .mid .lab{color:var(--text-3)}
+.cmp .right b{color:#edf7ff}
+.cmp .right span{color:var(--text-3)}
+.drawer-mask,.tax-mask{background:rgba(1,8,16,.72)}
+.drawer,.tax{background:#0d1b2c;border-color:var(--line);color:var(--text);box-shadow:0 24px 80px rgba(0,0,0,.4)}
+.drawer h2,.tax h2{color:var(--text)}
+.drawer .grp .t{color:var(--accent)}
+.drawer .row{border-color:var(--line)}
+.drawer .row span,.tax .k span{color:var(--text-2)}
+.drawer .row input{background:#081626;border-color:var(--line);color:var(--text)}
+.btn-pri{background:linear-gradient(120deg,#43cdbf,#4ca9d9);color:#06212a}
+.btn-ghost,.close-x{background:#1a3048;color:#c3d5e8}
+.tax .k{border-color:var(--line)}
+.tax .total{background:rgba(255,113,133,.1)}
+.tax .total b{color:var(--neg)}
+.toast{background:#eafffb;color:#06242a;box-shadow:0 12px 35px rgba(0,0,0,.3)}
+.toast .ti{background:#168b70}
+.collapse-btn{background:#10243a;color:#b7cadd;border-color:var(--line);box-shadow:0 8px 26px rgba(0,0,0,.25)}
+.collapse-btn:hover{background:#1a3450;color:var(--accent)}
+:focus-visible{outline-color:var(--accent)}
+@media(max-width:860px){
+ .top{padding:calc(15px + var(--safe-t)) 18px 15px}
+ .work{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+ .panel-l{padding:22px 18px;border-bottom:1px solid var(--line)}
+ .panel-r{padding:18px 14px calc(42px + var(--safe-b))}
+ .hero{border-radius:19px;padding:24px 20px}
+ .hero .meta{flex-wrap:wrap;gap:12px 22px}
+ .flow,.compare{padding:19px 15px;border-radius:17px}
+ .flow-row{grid-template-columns:minmax(94px,112px) minmax(24px,1fr) minmax(78px,94px);gap:8px;font-size:12px}
+ .flow-row .amt{font-size:11px}
+ .flow-row.plus .amt,.flow-row.minus .amt,.flow-row.total .amt{font-size:12px}
+ .flow-row .name .sub{font-size:10px}
+ .cmp{grid-template-columns:40px minmax(0,1fr) 78px;gap:8px;padding:9px 7px}
+ .cmp .right b{font-size:13px}
+ .cmp .badge{width:36px;height:36px}
+ body.side-collapsed .work{grid-template-columns:1fr;grid-template-rows:0 minmax(0,1fr)}
+}
+@media(max-width:390px){
+ .hero .big{font-size:39px}
+ .flow-row{grid-template-columns:88px minmax(20px,1fr) 76px;gap:6px}
+ .flow-row .name .nm{font-size:11px}
+ .flow-row .amt{font-size:10px}
+ .cmp .mid .lab{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div>
+      <h1>My money<span class="dot">.</span></h1>
+      <div class="sub" id="subline">到手工资 · 可存款实时工作台</div>
+    </div>
+    <div class="top-actions">
+      <button aria-label="个税明细" class="icon-btn" id="btnTax" title="个税明细">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      </button>
+      <button aria-label="参数设置" class="icon-btn" id="btnSet" title="参数设置">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" fill="var(--panel)" r="2.4"/><circle cx="15" cy="12" fill="var(--panel)" r="2.4"/><circle cx="8" cy="18" fill="var(--panel)" r="2.4"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="work">
+    <!-- 左：参数实时驱动 -->
+    <aside class="panel-l">
+      <div class="sec-title">计算参数</div>
+      <div class="field">
+        <label>月份 <b id="monthLbl">12月</b></label>
+        <select id="month"></select>
+      </div>
+      <div class="field">
+        <label>绩效系数 <span class="coef-val" id="coefLbl">1.2</span></label>
+        <input id="coefRange" max="4" min="0" step="1" type="range" value="3">
+        <div class="ticks"><span>0.5</span><span>0.8</span><span>1.0</span><span>1.2</span><span>1.5</span></div>
+      </div>
+      <div class="field">
+        <label>法定节假日加班 <b id="holidayLbl">0 天</b></label>
+        <div class="stepper">
+          <button data-d="-0.5" data-step="holidayDays">−</button>
+          <input id="holidayDays" inputmode="decimal" min="0" step="0.5" type="number" value="0">
+          <button data-d="0.5" data-step="holidayDays">+</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>平时加班 <b id="normalLbl">0 小时</b></label>
+        <div class="stepper">
+          <button data-d="-0.5" data-step="normalHours">−</button>
+          <input id="normalHours" inputmode="decimal" min="0" step="0.5" type="number" value="0">
+          <button data-d="0.5" data-step="normalHours">+</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>事假 <b id="leaveLbl">0 天</b></label>
+        <div class="stepper">
+          <button data-d="-0.5" data-step="leaveDays">−</button>
+          <input id="leaveDays" inputmode="decimal" min="0" step="0.5" type="number" value="0">
+          <button data-d="0.5" data-step="leaveDays">+</button>
+        </div>
+      </div>
+      <div class="hint" id="otHint"></div>
+    </aside>
+
+    <!-- 右：结果实时刷新 -->
+    <main class="panel-r">
+      <section class="hero">
+        <div class="lab">本月实发工资</div>
+        <div class="big" id="heroNet"><small>¥</small>0.00</div>
+        <div class="lab" style="margin-top:14px">本月可存款 <b id="bigSave" style="font-family:var(--mono); color:var(--pos); font-size:18px">¥0.00</b></div>
+        <div class="meta">
+          <div>应发 <b id="heroGross">¥0.00</b></div>
+          <div>五险一金 <b id="heroS1">¥0.00</b></div>
+          <div>个税 <b id="heroTax">¥0.00</b></div>
+        </div>
+      </section>
+
+      <section class="flow">
+        <h2>资金流向</h2>
+        <div class="desc">从应发工资到可存款，每一笔扣除一目了然</div>
+        <div id="flowRows"></div>
+      </section>
+
+      <section class="compare">
+        <h2>五档绩效对比 <span style="font-size:11px; color:var(--text-3); font-weight:500">点击切换系数</span></h2>
+        <div id="cmpRows"></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- 设置抽屉 -->
+<div class="drawer-mask" id="setMask">
+  <div aria-label="设置" class="drawer" role="dialog">
+    <h2>参数设置 <button aria-label="关闭" class="close-x" id="closeSet">×</button></h2>
+    <div class="grp"><div class="t">薪资与假期</div><div id="setBase"></div></div>
+    <div class="grp"><div class="t">五险一金比例（公司 / 个人 %）</div><div id="setSi"></div></div>
+    <div class="grp"><div class="t">基本生活费（每月固定）</div><div id="setLife"></div></div>
+    <div class="grp"><div class="t">弹性开销（各绩效档合计，格式 300+400）</div><div id="setFlex"></div></div>
+    <div class="acts">
+      <button class="btn btn-ghost" id="btnReset">恢复默认</button>
+      <button class="btn btn-pri" id="btnSave">保存设置</button>
+    </div>
+  </div>
+</div>
+
+<!-- 个税弹层 -->
+<div class="tax-mask" id="taxMask">
+  <div aria-label="个税明细" class="tax" role="dialog">
+    <h2>个人所得税明细</h2>
+    <div id="taxBody"></div>
+    <div style="display:flex; justify-content:center; margin-top:18px"><button class="btn btn-pri" id="closeTax" style="flex:0 0 auto; min-width:120px">知道了</button></div>
+  </div>
+</div>
+
+<button id="collapseBtn" class="collapse-btn" type="button" aria-expanded="true" aria-label="收起参数面板" title="收起 / 展开参数面板">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 6l-6 6 6 6M19 6l-6 6 6 6"/></svg>
+</button>
+<div class="toast" id="toast"></div>
+
+<script>
+
+  /* ===== 默认配置（与 Excel 一致；比例在内部以小数保存，界面以百分数显示） ===== */
+  const COEFS = [0.5, 0.8, 1, 1.2, 1.5];
+  const DEFAULT_CONFIG = {
+    baseSalary: 3000, perfBase: 3000,
+    workDays: 21.75, workHours: 8, leaveDivisor: 25.76, otBaseDivisor: 27.75,
+    specialDeduct: 1500, taxThreshold: 5000,
+    otNormal: 1.5, otWeekend: 2, otHoliday: 3,
+    siBase: 6340,
+    siRates: {
+      pension: 0.08, medical: 0.02, medicalExtra: 7, unemployment: 0.003, housing: 0.08,
+      companyPension: 0.16, companyMedical: 0.087, companyUnemployment: 0.007,
+      companyInjury: 0.002, companyHousing: 0.08
+    },
+    breakfast: 75, lunch: 540, dinner: 480, rice: 40, rent: 1283.51, electric: 200,
+    flexFixed: {
+      0.5: { total: 700, text: "300+400" }, 0.8: { total: 800, text: "400+400" },
+      1: { total: 1050, text: "550+500" }, 1.2: { total: 1100, text: "600+500" },
+      1.5: { total: 1350, text: "750+600" }
+    }
+  };
+  const STORE_KEY = "finance2026_config";
+  let config = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+  let lastResult = null;
+  let selCoef = 1.5;
+
+  const $ = id => document.getElementById(id);
+  function round2(n){ return Math.round((n + Number.EPSILON) * 100) / 100; }
+  function fmt(n){ return isNaN(n) ? "—" : n.toLocaleString("zh-CN",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+  function pctOf(rate){ return +(rate * 100).toFixed(4); }          // 0.16 -> 16
+  function rateOf(pct){ return +((parseFloat(pct) || 0) / 100).toFixed(6); } // 16 -> 0.16
+  function parseFlexText(str){
+    const p = String(str||"0+0").split("+").map(s => parseFloat(s.trim()) || 0);
+    const a = p[0]||0, b = p[1]||0;
+    return { total: a + b, text: a + "+" + b };
+  }
+  function getFlexFixed(c){
+    const item = config.flexFixed[c];
+    if(!item) return { total:0, text:"0+0" };
+    const p = parseFlexText(typeof item === "string" ? item : (item.text || "0+0"));
+    return { total: p.total, text: p.text };
+  }
+  function getQuarter(m){ return Math.ceil(m/3); }
+  function isQuarterEnd(m){ return [3,6,9,12].includes(m); }
+
+  /* ===== 核心计算（与 Excel 一致） ===== */
+  function calcSI(base){
+    const r = config.siRates;
+    const total = base*r.pension + (base*r.medical + r.medicalExtra) + base*r.unemployment + base*r.housing;
+    return { total: round2(total) };
+  }
+  function calcTaxDetail(taxable){
+    if(taxable <= 0) return { tax:0, rate:0.03, quick:0, rateText:"3%" };
+    const br = [
+      { limit:3000, rate:0.03, quick:0, t:"3%" }, { limit:12000, rate:0.10, quick:210, t:"10%" },
+      { limit:25000, rate:0.20, quick:1410, t:"20%" }, { limit:35000, rate:0.25, quick:2660, t:"25%" },
+      { limit:55000, rate:0.30, quick:4410, t:"30%" }, { limit:80000, rate:0.35, quick:7160, t:"35%" },
+      { limit:Infinity, rate:0.45, quick:15160, t:"45%" }
+    ];
+    for(const b of br){
+      if(taxable <= b.limit) return { tax: round2(taxable*b.rate - b.quick), rate:b.rate, quick:b.quick, rateText:b.t };
+    }
+  }
+  function calcOne(coef, holidayDays, normalHours, leaveDays, month){
+    const base = config.baseSalary;
+    const otBase = (base / config.otBaseDivisor) * config.workDays;
+    const holidayPay = (otBase / config.workDays) * holidayDays * config.otHoliday;
+    let normalPay = 0;
+    if(isQuarterEnd(month)) normalPay = (otBase / config.workDays / config.workHours) * normalHours * config.otNormal;
+    const overtimePay = round2(holidayPay + normalPay);
+    const leaveDeduct = round2((base / config.leaveDivisor) * leaveDays);
+    const perfAmount = round2(config.perfBase * coef);
+    const gross = round2(base + perfAmount - leaveDeduct + overtimePay);
+    const si = calcSI(config.siBase);
+    const taxable = Math.max(0, gross - config.taxThreshold - si.total - config.specialDeduct);
+    const taxInfo = calcTaxDetail(taxable);
+    const net = round2(gross - si.total - taxInfo.tax);
+    const basicLife = round2(config.breakfast + config.lunch + config.dinner + config.rice + config.rent + config.electric);
+    const flex = getFlexFixed(coef);
+    const save = round2(net - basicLife - flex.total);
+    return { coef, base, perfAmount, overtimePay, leaveDeduct, gross, si: si.total, tax: taxInfo.tax,
+             taxInfo, taxable, taxThreshold: config.taxThreshold, specialDeduct: config.specialDeduct,
+             net, basicLife, flex, save };
+  }
+
+  /* ===== 以下为全新 UI 层：实时工作台交互 =====
+     计算内核（上方）逐字节保留，本层只负责 DOM 渲染与事件，不改动任何计算逻辑。 */
+  (function(){
+    var $ = id => document.getElementById(id);
+    var fmtM = n => "¥" + fmt(n);
+    var month = 12, coef = 1.2;
+    var cur = null;
+    var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    /* === 反馈增强：数字滚动 / 数值闪烁 / 光晕重播 === */
+    function animateNumber(el, target, opts){
+      opts = opts || {};
+      var fmtFn = opts.format || fmt, prefix = opts.prefix || "";
+      if(el._raf){ cancelAnimationFrame(el._raf); el._raf = null; }
+      var prev = (el._numVal === undefined) ? 0 : el._numVal;
+      var diff = target - prev;
+      if(reduceMotion || Math.abs(diff) < 0.005){
+        el.textContent = prefix + fmtFn(target); el._numVal = target; return;
+      }
+      var t0 = performance.now(), dur = opts.dur || 480;
+      function step(now){
+        var p = Math.min(1,(now-t0)/dur), e = 1-Math.pow(1-p,3);
+        el.textContent = prefix + fmtFn(prev + diff*e);
+        if(p < 1){ el._raf = requestAnimationFrame(step); }
+        else { el.textContent = prefix + fmtFn(target); el._numVal = target; el._raf = null; }
+      }
+      el._raf = requestAnimationFrame(step);
+    }
+    function setHeroNum(val){
+      var el = $("heroNet"), num = el.querySelector(".num");
+      if(!num){
+        Array.prototype.slice.call(el.childNodes).forEach(function(nd){
+          if(nd.nodeType === 3) el.removeChild(nd);
+        });
+        num = document.createElement("span"); num.className = "num"; el.appendChild(num);
+      }
+      animateNumber(num, val);
+    }
+    function replayAnim(el){
+      if(!el || reduceMotion) return;
+      el.style.animation = "none"; void el.offsetWidth; el.style.animation = "";
+    }
+    var lastLabels = {};
+    function flashIfChanged(id, val){
+      var el = $(id); if(!el) return;
+      if(lastLabels[id] === val) return;
+      lastLabels[id] = val;
+      el.classList.remove("val-flash"); void el.offsetWidth; el.classList.add("val-flash");
+      setTimeout(function(){ if(el) el.classList.remove("val-flash"); }, 420);
+    }
+
+    /* === 滑块滑动反馈：轨道填充 + 刻度平滑滑入 === */
+    function paintRange(){
+      var range = $("coefRange");
+      range.style.setProperty("--fill", (parseInt(range.value)/4*100) + "%");
+    }
+    function glideRange(target){
+      var range = $("coefRange"), from = parseInt(range.value);
+      if(from === target) return;
+      if(reduceMotion){ range.value = target; coef = COEFS[target]; paintRange(); render(); return; }
+      cancelAnimationFrame(glideRange._r);
+      var t0 = performance.now(), dur = 300;
+      function step(now){
+        var p = Math.min(1,(now-t0)/dur), e = 1-Math.pow(1-p,3);
+        range.value = String(Math.round(from + (target-from)*e));
+        paintRange();
+        if(p < 1) glideRange._r = requestAnimationFrame(step);
+        else { range.value = String(target); coef = COEFS[target]; paintRange(); render(); }
+      }
+      glideRange._r = requestAnimationFrame(step);
+    }
+
+    /* 数据持久化（沿用原 key，保证设置不丢） */
+    function persist(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(config)); }catch(e){} }
+    function loadSaved(){
+      try{
+        var s = localStorage.getItem(STORE_KEY); if(!s) return;
+        var p = JSON.parse(s);
+        config = Object.assign({}, DEFAULT_CONFIG, p);
+        config.flexFixed = Object.assign({}, DEFAULT_CONFIG.flexFixed, p.flexFixed || {});
+        config.siRates = Object.assign({}, DEFAULT_CONFIG.siRates, p.siRates || {});
+      }catch(e){}
+    }
+
+    function inputs(){
+      return {
+        month: parseInt($("month").value),
+        coef: coef,
+        holiday: parseFloat($("holidayDays").value) || 0,
+        normal: parseFloat($("normalHours").value) || 0,
+        leave: parseFloat($("leaveDays").value) || 0
+      };
+    }
+
+    /* 主渲染：输入变化即调用内核计算并刷新全部视图 */
+    function render(){
+      var i = inputs();
+      var r = calcOne(i.coef, i.holiday, i.normal, i.leave, i.month);
+      cur = r;
+
+      // 顶部
+      $("monthLbl").textContent = i.month + "月";
+      $("coefLbl").textContent = i.coef;
+      $("holidayLbl").textContent = i.holiday + " 天";
+      $("normalLbl").textContent = i.normal + " 小时";
+      $("leaveLbl").textContent = i.leave + " 天";
+      flashIfChanged("monthLbl", i.month + "月");
+      flashIfChanged("coefLbl", i.coef);
+      flashIfChanged("holidayLbl", i.holiday + " 天");
+      flashIfChanged("normalLbl", i.normal + " 小时");
+      flashIfChanged("leaveLbl", i.leave + " 天");
+      var coefIdx = COEFS.indexOf(i.coef);
+      document.querySelectorAll(".ticks span").forEach(function(sp, ix){ sp.classList.toggle("on", ix === coefIdx); });
+      $("subline").textContent = i.month + "月 · 第" + getQuarter(i.month) + "季度 · 实时测算";
+
+      // 季度加班提示
+      var hint = $("otHint");
+      if(isQuarterEnd(i.month)){
+        hint.className = "hint ok";
+        hint.textContent = "本月为季度末：本季度平时加班费计入本月；法定加班当月发放。";
+      }else{
+        hint.className = "hint";
+        hint.textContent = "本月非季度末：平时加班金额仅作展示，待季度末发放、本月不计入；法定加班当月发放。";
+      }
+
+      // Hero：实发工资为大数字，可存款为次要
+      setHeroNum(r.net);
+      animateNumber($("bigSave"), r.save, {prefix:"¥"});
+      animateNumber($("heroGross"), r.gross, {prefix:"¥"});
+      animateNumber($("heroS1"), r.si, {prefix:"−¥"});
+      animateNumber($("heroTax"), r.tax, {prefix:"−¥"});
+      replayAnim($("heroNet")); replayAnim($("bigSave"));
+
+      renderFlow(r, i);
+      renderCompare(i);
+    }
+
+    /* 资金流向瀑布：含加班费明细 */
+    function renderFlow(r, i){
+      var max = Math.max(r.gross, 1);
+
+      // 加班费明细：用内核同款基数公式拆分法定 / 平时
+      var otBase = (config.baseSalary / config.otBaseDivisor) * config.workDays;
+      var holidayPay = round2((otBase / config.workDays) * i.holiday * config.otHoliday);
+      // 平时加班金额始终算出来用于展示；是否计入本月取决于是否季度末（与内核一致）
+      var normalPayFull = round2((otBase / config.workDays / config.workHours) * i.normal * config.otNormal);
+      var normalIncluded = isQuarterEnd(i.month);
+      var holidayDetail = i.holiday + "天 × " + config.otHoliday + "倍";
+      var normalDetail = i.normal + "时 × " + config.otNormal + "倍";
+
+      var rows = [
+        // 应发构成明细（缩进弱化）
+        {n:"底薪", v:r.base, t:"sub", raw:r.base, indent:true},
+        {n:"绩效金额", v:r.perfAmount, t:"sub", raw:r.perfAmount, indent:true, sub:"系数 "+i.coef},
+        {n:"法定节假日加班", v:holidayPay, t:"sub", raw:holidayPay, indent:true, sub:holidayDetail+" · 当月发放", status:"已计入", statusType:"in"},
+        {n:"平时加班", v:normalPayFull, t:"sub", raw:normalPayFull, indent:true, sub:normalDetail,
+         status:(normalIncluded ? "已计入" : "未计入 · 季度末发放"), statusType:(normalIncluded ? "in" : "wait"), muted:!normalIncluded},
+        {n:"事假扣款", v:r.leaveDeduct, t:"sub", raw:-r.leaveDeduct, indent:true},
+        {n:"加班费小计", v:r.overtimePay, t:"ot", raw:r.overtimePay,
+         sub:"法定 "+fmt(holidayPay)+" 已计入"+(normalIncluded ? " · 平时 "+fmt(normalPayFull)+" 已计入" : " · 平时 "+fmt(normalPayFull)+" 待季末发放")},
+        {n:"应发合计", v:r.gross, t:"plus", raw:r.gross},
+        {n:"五险一金", v:r.si, t:"minus", raw:-r.si},
+        {n:"个人所得税", v:r.tax, t:"minus", raw:-r.tax},
+        {n:"实发工资", v:r.net, t:"plus", raw:r.net},
+        {n:"基本生活费", v:r.basicLife, t:"minus", raw:-r.basicLife},
+        {n:"弹性开销", v:r.flex.total, t:"minus", raw:-r.flex.total, sub:r.flex.text}
+      ];
+      $("flowRows").innerHTML = rows.map(function(x, ix){
+        var w = Math.min(100, Math.round(x.v / max * 100));
+        var sign = x.raw < 0 ? "−" : "+";
+        var amt = sign + fmt(x.v);
+        var isSub = x.indent || x.t === "sub";
+        if(isSub){
+          var subTxt = x.sub ? '<span class="sub">'+x.sub+'</span>' : '';
+          var statusTag = x.status ? '<span class="ot-tag '+x.statusType+'">'+x.status+'</span>' : '';
+          var minus = x.raw < 0;
+          var amtCls = x.muted ? 'amt muted' : 'amt dim';
+          // 明细行进度条：按应发合计为满值，扣减用红、未计入用黄、其余用蓝
+          var sw = Math.min(100, Math.round(Math.abs(x.v) / max * 100));
+          var barColor = x.muted ? 'var(--warn)' : (minus ? 'var(--neg)' : 'var(--accent)');
+          return '<div class="flow-row sub" style="animation-delay:'+(ix*26)+'ms">'+
+                   '<div class="name"><span class="nm">└ '+x.n+statusTag+'</span>'+subTxt+'</div>'+
+                   '<div class="track"><div class="bar" style="width:'+sw+'%;background:'+barColor+';opacity:.55"></div></div>'+
+                   '<div class="'+amtCls+'">'+(minus?"−":"+")+fmt(x.v)+'</div>'+
+                 '</div>';
+        }
+        var sub = x.sub ? '<span class="sub">'+x.sub+'</span>' : '';
+        var cls = x.t === "ot" ? "flow-row ot-row" : "flow-row "+x.t;
+        return '<div class="'+cls+'" style="animation-delay:'+(ix*26)+'ms">'+
+                 '<div class="name"><span class="nm">'+x.n+'</span>'+sub+'</div>'+
+                 '<div class="track"><div class="bar" style="width:'+w+'%"></div></div>'+
+                 '<div class="amt">'+amt+'</div>'+
+               '</div>';
+      }).join("") +
+      '<div class="flow-row total" style="animation-delay:'+(rows.length*26)+'ms">'+
+        '<div class="name"><span class="nm">可存款</span></div>'+
+        '<div class="track"><div class="bar" style="width:'+Math.min(100,Math.round(r.save/max*100))+'%;background:var(--pos)"></div></div>'+
+        '<div class="amt">'+fmt(r.save)+'</div></div>';
+    }
+
+    /* 五档对比 */
+    function renderCompare(i){
+      var saves = COEFS.map(function(c){ return calcOne(c, i.holiday, i.normal, i.leave, i.month); });
+      var maxSave = Math.max.apply(null, saves.map(function(r){ return Math.max(0, r.save); })) || 1;
+      $("cmpRows").innerHTML = COEFS.slice().reverse().map(function(c, ix){
+        var r = calcOne(c, i.holiday, i.normal, i.leave, i.month);
+        var w = Math.max(0, Math.round(Math.max(0,r.save) / maxSave * 100));
+        return '<div class="cmp '+(c===coef?"cur":"")+'" data-coef="'+c+'" role="button" tabindex="0" style="animation-delay:'+(ix*45)+'ms">'+
+                 '<div class="badge">'+(c===1?"1.0":c)+'</div>'+
+                 '<div class="mid"><div class="lab"><span>可存款 <b style="color:var(--pos);font-family:var(--mono);font-size:13px">'+fmt(r.save)+'</b></span></div>'+
+                   '<div class="track"><div class="bar" style="width:'+w+'%"></div></div></div>'+
+                 '<div class="right"><b>'+fmt(r.net)+'</b><span>实发</span></div>'+
+               '</div>';
+      }).join("");
+    }
+
+    /* 设置抽屉渲染 */
+    function renderSettings(){
+      var baseFields = [
+        ["baseSalary","底薪"],["perfBase","绩效基数"],["workDays","月计薪天数"],["workHours","日工时"],
+        ["leaveDivisor","事假除数"],["otBaseDivisor","加班基数除数"],["taxThreshold","起征点"],["specialDeduct","专项扣除"]
+      ];
+      $("setBase").innerHTML = baseFields.map(function(f){
+        return '<div class="row"><span>'+f[1]+'</span><input type="number" step="any" data-cfg="'+f[0]+'" value="'+config[f[0]]+'"></div>';
+      }).join("");
+
+      var siNames = [
+        ["pension","养老"],["medical","医疗"],["unemployment","失业"],["housing","公积金"]
+      ];
+      $("setSi").innerHTML = siNames.map(function(f){
+        var cKey = "company"+f[0].charAt(0).toUpperCase()+f[0].slice(1);
+        if(f[0]==="housing") cKey="companyHousing";
+        var pKey = f[0]==="unemployment" ? "unemployment" : f[0];
+        return '<div class="row"><span>'+f[1]+'</span><span style="display:flex;gap:6px;align-items:center">'+
+                 '<input type="number" step="any" data-si="'+cKey+'" value="'+pctOf(config.siRates[cKey])+'" title="公司%" style="width:70px">'+
+                 '<input type="number" step="any" data-si="'+pKey+'" value="'+pctOf(config.siRates[pKey])+'" title="个人%" style="width:70px">'+
+               '</span></div>';
+      }).join("") +
+      '<div class="row"><span>个人大额医疗(固定)</span><input type="number" step="any" id="siExtra" value="'+config.siRates.medicalExtra+'"></div>';
+
+      // 基本生活费
+      var lifeFields = [
+        ["breakfast","早餐"],["lunch","午餐"],["dinner","晚餐"],["rice","米"],["rent","房租"],["electric","电费"]
+      ];
+      $("setLife").innerHTML = lifeFields.map(function(f){
+        return '<div class="row"><span>'+f[1]+'</span><input type="number" step="any" data-life="'+f[0]+'" value="'+config[f[0]]+'"></div>';
+      }).join("");
+
+      // 弹性开销：每档 text（如 600+500），实时显示合计
+      $("setFlex").innerHTML = COEFS.map(function(c){
+        var item = config.flexFixed[c];
+        var text = typeof item === "string" ? item : (item && item.text ? item.text : "0+0");
+        var total = parseFlexText(text).total;
+        return '<div class="row"><span>绩效 '+c+' <em style="color:var(--pos);font-family:var(--mono);font-style:normal">合计 '+fmt(total)+'</em></span>'+
+                 '<input type="text" data-flex="'+c+'" value="'+text+'" title="格式：300+400"'+
+                 ' oninput="this.previousElementSibling.querySelector(\'em\').textContent=\'合计 \'+fmt(parseFlexText(this.value).total)"></div>';
+      }).join("");
+    }
+
+    function toast(msg){
+      var t = $("toast");
+      t.innerHTML = '<span class="ti">✓</span><span>'+msg+'</span><span class="tb"></span>';
+      t.style.opacity = 1; t.classList.remove("hide");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(function(){ t.style.opacity = 0; t.classList.add("hide"); }, 1200);
+    }
+
+    /* ===== 事件绑定 ===== */
+    function init(){
+      // 月份
+      var sel = $("month");
+      for(var m=1;m<=12;m++){ var o=document.createElement("option"); o.value=m; o.textContent=m+"月"; sel.appendChild(o); }
+      var now = new Date();
+      sel.value = (now.getFullYear() < 2026) ? 12 : now.getMonth()+1;
+      sel.addEventListener("change", render);
+
+      // 绩效滑块
+      var range = $("coefRange");
+      range.value = String(COEFS.indexOf(coef));
+      paintRange();
+      range.addEventListener("input", function(){
+        coef = COEFS[parseInt(range.value)]; paintRange(); render();
+      });
+      // 刻度点击 → 平滑滑到该档
+      document.querySelectorAll(".ticks span").forEach(function(sp, ix){
+        sp.setAttribute("role", "button");
+        sp.setAttribute("tabindex", "0");
+        sp.setAttribute("aria-label", "绩效系数 " + COEFS[ix]);
+        sp.addEventListener("click", function(){ glideRange(ix); });
+        sp.addEventListener("keydown", function(e){
+          if(e.key === "Enter" || e.key === " "){ e.preventDefault(); glideRange(ix); }
+        });
+      });
+
+      // 步进器（事件委托）
+      document.querySelectorAll(".stepper button").forEach(function(b){
+        b.addEventListener("click", function(){
+          var el = $(b.dataset.step), d = parseFloat(b.dataset.d);
+          el.value = Math.max(0, round2((parseFloat(el.value)||0) + d));
+          render();
+        });
+      });
+      ["holidayDays","normalHours","leaveDays"].forEach(function(id){
+        $(id).addEventListener("input", render);
+      });
+
+      // 对比卡片点击 → 切换系数
+      $("cmpRows").addEventListener("click", function(e){
+        var it = e.target.closest(".cmp"); if(!it) return;
+        coef = parseFloat(it.dataset.coef);
+        $("coefRange").value = String(COEFS.indexOf(coef));
+        paintRange();
+        render();
+        $("cmpRows").scrollIntoView({behavior:"smooth", block:"nearest"});
+      });
+      $("cmpRows").addEventListener("keydown", function(e){
+        if(e.key!=="Enter"&&e.key!==" ") return;
+        var it=e.target.closest(".cmp"); if(it){ e.preventDefault(); it.click(); }
+      });
+
+      // 设置抽屉
+      $("btnSet").addEventListener("click", function(){ renderSettings(); $("setMask").classList.add("show"); });
+      $("closeSet").addEventListener("click", function(){ $("setMask").classList.remove("show"); });
+      $("setMask").addEventListener("click", function(e){ if(e.target===this) this.classList.remove("show"); });
+      $("btnSave").addEventListener("click", function(){
+        document.querySelectorAll("[data-cfg]").forEach(function(el){ config[el.dataset.cfg] = parseFloat(el.value)||0; });
+        document.querySelectorAll("[data-si]").forEach(function(el){ config.siRates[el.dataset.si] = rateOf(el.value); });
+        document.querySelectorAll("[data-life]").forEach(function(el){ config[el.dataset.life] = parseFloat(el.value)||0; });
+        document.querySelectorAll("[data-flex]").forEach(function(el){
+          var p = parseFlexText(el.value);
+          config.flexFixed[el.dataset.flex] = { total: p.total, text: p.text };
+        });
+        var ex = $("siExtra"); if(ex) config.siRates.medicalExtra = parseFloat(ex.value)||0;
+        persist(); $("setMask").classList.remove("show"); render(); toast("已保存");
+      });
+      $("btnReset").addEventListener("click", function(){
+        config = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+        persist(); renderSettings(); render(); toast("已恢复默认");
+      });
+
+      // 个税弹层
+      $("btnTax").addEventListener("click", function(){
+        if(!cur) return;
+        $("taxBody").innerHTML =
+          '<div class="k"><span>应缴税所得额</span><b>'+fmt(cur.taxable)+'</b></div>'+
+          '<div class="k"><span>应发合计</span><b>'+fmt(cur.gross)+'</b></div>'+
+          '<div class="k"><span>起征点</span><b>−'+fmt(cur.taxThreshold)+'</b></div>'+
+          '<div class="k"><span>五险一金</span><b>−'+fmt(cur.si)+'</b></div>'+
+          '<div class="k"><span>专项附加扣除</span><b>−'+fmt(cur.specialDeduct)+'</b></div>'+
+          '<div class="k"><span>适用税率 / 速算扣除</span><b>'+cur.taxInfo.rateText+' / '+fmt(cur.taxInfo.quick)+'</b></div>'+
+          '<div class="total"><span>应纳税额</span><b>'+fmt(cur.tax)+'</b></div>';
+        $("taxMask").classList.add("show");
+      });
+      $("closeTax").addEventListener("click", function(){ $("taxMask").classList.remove("show"); });
+      $("taxMask").addEventListener("click", function(e){ if(e.target===this) this.classList.remove("show"); });
+
+      // 键盘
+      document.addEventListener("keydown", function(e){
+        if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+        if(e.key==="Escape"){ $("setMask").classList.remove("show"); $("taxMask").classList.remove("show"); }
+      });
+
+      // 反馈增强：点击波纹
+      document.addEventListener("pointerdown", function(e){
+        var t = e.target.closest(".icon-btn,.btn,.cmp,.stepper button,.collapse-btn");
+        if(!t || reduceMotion) return;
+        var r = t.getBoundingClientRect();
+        var size = Math.max(r.width, r.height) * 2.2;
+        var sp = document.createElement("span");
+        sp.className = "ripple";
+        sp.style.width = sp.style.height = size + "px";
+        sp.style.left = (e.clientX - r.left - size/2) + "px";
+        sp.style.top = (e.clientY - r.top - size/2) + "px";
+        t.appendChild(sp);
+        setTimeout(function(){ if(sp.parentNode) sp.parentNode.removeChild(sp); }, 620);
+      });
+
+      // 反馈增强：步进器数值变化闪烁
+      document.querySelectorAll(".stepper button").forEach(function(b){
+        b.addEventListener("click", function(){
+          var el = $(b.dataset.step);
+          if(el){ el.style.color = "var(--accent)"; setTimeout(function(){ el.style.color = ""; }, 340); }
+        });
+      });
+
+      // 参数面板收起 / 展开（仅 UI 状态，不影响计算配置）
+      var collapseBtn = $("collapseBtn");
+      if(localStorage.getItem("finance2026_collapsed") === "1") document.body.classList.add("side-collapsed");
+      function syncCollapseBtn(){
+        var on = document.body.classList.contains("side-collapsed");
+        collapseBtn.setAttribute("aria-expanded", on ? "false" : "true");
+        collapseBtn.setAttribute("aria-label", on ? "展开参数面板" : "收起参数面板");
+        collapseBtn.title = on ? "展开参数面板" : "收起参数面板";
+      }
+      syncCollapseBtn();
+      collapseBtn.addEventListener("click", function(){
+        var on = document.body.classList.toggle("side-collapsed");
+        localStorage.setItem("finance2026_collapsed", on ? "1" : "0");
+        syncCollapseBtn();
+        toast(on ? "参数面板已收起" : "参数面板已展开");
+      });
+
+      loadSaved();
+      render();
+    }
+
+    if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", init);
+    else init();
+  })();
+
+</script>
+</body>
+</html>
