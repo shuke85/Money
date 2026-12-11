@@ -633,13 +633,23 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
       };
     }
 
-    /* 左侧计算输入独立自动保存，不覆盖工资参数配置 */
+    /* 左侧计算输入持久化：localStorage 为主，Cookie 作为兼容备份 */
     function persistInputs(){
-      try{ localStorage.setItem(INPUTS_STORE_KEY, JSON.stringify(inputs())); }catch(e){}
+      try{
+        var raw = JSON.stringify(inputs());
+        try{ localStorage.setItem(INPUTS_STORE_KEY, raw); }catch(storageError){}
+        try{ document.cookie = INPUTS_STORE_KEY + "=" + encodeURIComponent(raw) + "; max-age=31536000; path=/; SameSite=Lax"; }catch(cookieError){}
+      }catch(e){}
     }
     function loadSavedInputs(){
       try{
-        var raw = localStorage.getItem(INPUTS_STORE_KEY);
+        var raw = "";
+        try{ raw = localStorage.getItem(INPUTS_STORE_KEY) || ""; }catch(storageError){}
+        if(!raw){
+          var prefix = INPUTS_STORE_KEY + "=";
+          var item = document.cookie.split(";").map(function(x){return x.trim();}).filter(function(x){return x.indexOf(prefix)===0;})[0];
+          if(item) raw = decodeURIComponent(item.slice(prefix.length));
+        }
         if(!raw) return;
         var saved = JSON.parse(raw);
         if(Number.isInteger(saved.month) && saved.month >= 1 && saved.month <= 12) $("month").value = String(saved.month);
@@ -829,6 +839,10 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
 
     /* ===== 事件绑定 ===== */
     function init(){
+      // 页面进入后台或关闭前再保存一次，降低移动端 WebView 提前挂起造成的丢失
+      window.addEventListener("pagehide", persistInputs);
+      document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "hidden") persistInputs(); });
+
       // 月份
       var sel = $("month");
       for(var m=1;m<=12;m++){ var o=document.createElement("option"); o.value=m; o.textContent=m+"月"; sel.appendChild(o); }
