@@ -833,7 +833,9 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
       var sel = $("month");
       for(var m=1;m<=12;m++){ var o=document.createElement("option"); o.value=m; o.textContent=m+"月"; sel.appendChild(o); }
       var now = new Date();
-      sel.value = (now.getFullYear() < 2026) ? 12 : now.getMonth()+1;
+      // 默认选择上一个自然月：1 月时自动回绕到 12 月。
+      sel.value = String(now.getMonth() || 12);
+      // 若用户此前已保存过月份，则优先恢复上次选择。
       loadSavedInputs();
       sel.addEventListener("change", render);
 
