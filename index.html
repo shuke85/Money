@@ -809,7 +809,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
         ["baseSalary","底薪"],["perfBase","绩效基数"],["workDays","月计薪天数"],["workHours","日工时"],
         ["leaveDivisor","事假除数"],["otBaseDivisor","加班基数除数"],["taxThreshold","起征点"],["specialDeduct","专项扣除"]
       ];
-      $("setBase").innerHTML = '<div class="row"><span>发薪日期（每月）</span><input type="number" id="paydayInput" min="1" max="28" step="1" value="'+payday+'" title="每月发薪日，默认10日"></div>' + baseFields.map(function(f){
+      $("setBase").innerHTML = '<div class="row"><span>发薪日期（每月）</span><input type="number" id="paydayInput" min="1" max="31" step="1" value="'+payday+'" title="每月发薪日，默认10日"></div>' + baseFields.map(function(f){
         return '<div class="row"><span>'+f[1]+'</span><input type="number" step="any" data-cfg="'+f[0]+'" value="'+config[f[0]]+'"></div>';
       }).join("");
 
@@ -923,9 +923,9 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
         var paydayInput = $("paydayInput");
         if(paydayInput){
           var nextPayday = Math.round(Number(paydayInput.value));
-          if(!Number.isFinite(nextPayday) || nextPayday < 1 || nextPayday > 28){
+          if(!Number.isFinite(nextPayday) || nextPayday < 1 || nextPayday > 31){
             paydayInput.focus();
-            toast("发薪日期请填写 1–28 日");
+            toast("发薪日期请填写 1–31 日");
             return;
           }
           if(nextPayday !== payday){
