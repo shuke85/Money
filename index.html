@@ -477,6 +477,8 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
   const STORE_KEY = "finance2026_config";
   const INPUTS_STORE_KEY = "finance2026_inputs";
   let config = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+  let payday = 10;
+  let monthManuallySelected = false;
   let lastResult = null;
   let selCoef = 1.5;
 
@@ -623,9 +625,18 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
       }catch(e){}
     }
 
+    function defaultPayrollMonth(date, payDay){
+      var d = date || new Date();
+      var currentMonth = d.getMonth() + 1;
+      if(d.getDate() <= payDay) return currentMonth === 1 ? 12 : currentMonth - 1;
+      return currentMonth;
+    }
+
     function inputs(){
       return {
         month: parseInt($("month").value),
+        monthManuallySelected: monthManuallySelected,
+        payday: payday,
         coef: coef,
         holiday: parseFloat($("holidayDays").value) || 0,
         normal: parseFloat($("normalHours").value) || 0,
@@ -652,7 +663,13 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
         }
         if(!raw) return;
         var saved = JSON.parse(raw);
-        if(Number.isInteger(saved.month) && saved.month >= 1 && saved.month <= 12) $("month").value = String(saved.month);
+        if(Number.isInteger(saved.payday) && saved.payday >= 1 && saved.payday <= 28) payday = saved.payday;
+        monthManuallySelected = saved.monthManuallySelected === true;
+        if(monthManuallySelected && Number.isInteger(saved.month) && saved.month >= 1 && saved.month <= 12){
+          $("month").value = String(saved.month);
+        }else{
+          $("month").value = String(defaultPayrollMonth(new Date(), payday));
+        }
         if(COEFS.indexOf(Number(saved.coef)) !== -1) coef = Number(saved.coef);
         ["holidayDays","normalHours","leaveDays"].forEach(function(id, ix){
           var key = ["holiday","normal","leave"][ix];
@@ -792,7 +809,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
         ["baseSalary","底薪"],["perfBase","绩效基数"],["workDays","月计薪天数"],["workHours","日工时"],
         ["leaveDivisor","事假除数"],["otBaseDivisor","加班基数除数"],["taxThreshold","起征点"],["specialDeduct","专项扣除"]
       ];
-      $("setBase").innerHTML = baseFields.map(function(f){
+      $("setBase").innerHTML = '<div class="row"><span>发薪日期（每月）</span><input type="number" id="paydayInput" min="1" max="28" step="1" value="'+payday+'" title="每月发薪日，默认10日"></div>' + baseFields.map(function(f){
         return '<div class="row"><span>'+f[1]+'</span><input type="number" step="any" data-cfg="'+f[0]+'" value="'+config[f[0]]+'"></div>';
       }).join("");
 
@@ -846,12 +863,13 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
       // 月份
       var sel = $("month");
       for(var m=1;m<=12;m++){ var o=document.createElement("option"); o.value=m; o.textContent=m+"月"; sel.appendChild(o); }
-      var now = new Date();
-      // 默认选择上一个自然月：1 月时自动回绕到 12 月。
-      sel.value = String(now.getMonth() || 12);
-      // 若用户此前已保存过月份，则优先恢复上次选择。
+      // 默认月份由发薪日决定：发薪日当天及之前看上月，发薪日之后看本月。
+      sel.value = String(defaultPayrollMonth(new Date(), payday));
       loadSavedInputs();
-      sel.addEventListener("change", render);
+      sel.addEventListener("change", function(){
+        monthManuallySelected = true;
+        render();
+      });
 
       // 绩效滑块
       var range = $("coefRange");
@@ -902,6 +920,20 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
       $("closeSet").addEventListener("click", function(){ $("setMask").classList.remove("show"); });
       $("setMask").addEventListener("click", function(e){ if(e.target===this) this.classList.remove("show"); });
       $("btnSave").addEventListener("click", function(){
+        var paydayInput = $("paydayInput");
+        if(paydayInput){
+          var nextPayday = Math.round(Number(paydayInput.value));
+          if(!Number.isFinite(nextPayday) || nextPayday < 1 || nextPayday > 28){
+            paydayInput.focus();
+            toast("发薪日期请填写 1–28 日");
+            return;
+          }
+          if(nextPayday !== payday){
+            payday = nextPayday;
+            monthManuallySelected = false;
+            $("month").value = String(defaultPayrollMonth(new Date(), payday));
+          }
+        }
         document.querySelectorAll("[data-cfg]").forEach(function(el){ config[el.dataset.cfg] = parseFloat(el.value)||0; });
         document.querySelectorAll("[data-si]").forEach(function(el){ config.siRates[el.dataset.si] = rateOf(el.value); });
         document.querySelectorAll("[data-life]").forEach(function(el){ config[el.dataset.life] = parseFloat(el.value)||0; });
@@ -914,6 +946,9 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
       });
       $("btnReset").addEventListener("click", function(){
         config = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+        payday = 10;
+        monthManuallySelected = false;
+        $("month").value = String(defaultPayrollMonth(new Date(), payday));
         persist(); renderSettings(); render(); toast("已恢复默认");
       });
 
