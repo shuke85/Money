@@ -476,6 +476,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
   };
   const STORE_KEY = "finance2026_config";
   const INPUTS_STORE_KEY = "finance2026_inputs";
+  const NORMAL_HOURS_STORE_KEY = "finance2026_normal_hours";
   let config = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
   let payday = 10;
   let monthManuallySelected = false;
@@ -649,7 +650,9 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
       try{
         var raw = JSON.stringify(inputs());
         try{ localStorage.setItem(INPUTS_STORE_KEY, raw); }catch(storageError){}
+        try{ localStorage.setItem(NORMAL_HOURS_STORE_KEY, String(inputs().normal)); }catch(storageError){}
         try{ document.cookie = INPUTS_STORE_KEY + "=" + encodeURIComponent(raw) + "; max-age=31536000; path=/; SameSite=Lax"; }catch(cookieError){}
+        try{ document.cookie = NORMAL_HOURS_STORE_KEY + "=" + encodeURIComponent(String(inputs().normal)) + "; max-age=31536000; path=/; SameSite=Lax"; }catch(cookieError){}
       }catch(e){}
     }
     function loadSavedInputs(){
@@ -663,7 +666,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
         }
         if(!raw) return;
         var saved = JSON.parse(raw);
-        if(Number.isInteger(saved.payday) && saved.payday >= 1 && saved.payday <= 28) payday = saved.payday;
+        if(Number.isInteger(saved.payday) && saved.payday >= 1 && saved.payday <= 31) payday = saved.payday;
         monthManuallySelected = saved.monthManuallySelected === true;
         if(monthManuallySelected && Number.isInteger(saved.month) && saved.month >= 1 && saved.month <= 12){
           $("month").value = String(saved.month);
@@ -676,6 +679,17 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
           var value = Number(saved[key]);
           if(Number.isFinite(value) && value >= 0) $(id).value = String(value);
         });
+        // 平时加班时数独立备份，主记录异常或旧记录覆盖时仍可恢复。
+        try{
+          var savedNormal = localStorage.getItem(NORMAL_HOURS_STORE_KEY);
+          if(savedNormal === null){
+            var normalPrefix = NORMAL_HOURS_STORE_KEY + "=";
+            var normalCookie = document.cookie.split(";").map(function(x){return x.trim();}).filter(function(x){return x.indexOf(normalPrefix)===0;})[0];
+            if(normalCookie) savedNormal = decodeURIComponent(normalCookie.slice(normalPrefix.length));
+          }
+          var normalValue = Number(savedNormal);
+          if(savedNormal !== null && Number.isFinite(normalValue) && normalValue >= 0) $("normalHours").value = String(normalValue);
+        }catch(normalStorageError){}
         $("coefRange").value = String(COEFS.indexOf(coef));
       }catch(e){}
     }
@@ -858,6 +872,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
     function init(){
       // 页面进入后台或关闭前再保存一次，降低移动端 WebView 提前挂起造成的丢失
       window.addEventListener("pagehide", persistInputs);
+      window.addEventListener("beforeunload", persistInputs);
       document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "hidden") persistInputs(); });
 
       // 月份
@@ -898,7 +913,9 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
         });
       });
       ["holidayDays","normalHours","leaveDays"].forEach(function(id){
-        $(id).addEventListener("input", render);
+        $(id).addEventListener("input", function(){ render(); persistInputs(); });
+        $(id).addEventListener("change", persistInputs);
+        $(id).addEventListener("blur", persistInputs);
       });
 
       // 对比卡片点击 → 切换系数
@@ -1011,7 +1028,6 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
         var on = document.body.classList.toggle("side-collapsed");
         localStorage.setItem("finance2026_collapsed", on ? "1" : "0");
         syncCollapseBtn();
-        toast(on ? "参数面板已收起" : "参数面板已展开");
       });
 
       loadSaved();
