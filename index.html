@@ -107,6 +107,16 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 .flow-row:first-of-type{border-top:0}
 .flow-row .name{color:var(--text-2);display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
 .flow-row .name .nm{display:flex;align-items:center;gap:5px;line-height:1.35}
+.flow-row{grid-template-columns:minmax(132px,150px) 92px minmax(0,1fr) 112px}
+.flow-row .flow-status{grid-column:2;display:flex;align-items:center;justify-content:flex-start;min-width:0}
+.flow-row .flow-status:empty{display:block}
+.flow-row .track{grid-column:3;min-width:0}
+.flow-row .amt{grid-column:4}
+.flow-row .name{grid-column:1}
+.flow-row .flow-status .ot-tag{max-width:100%;white-space:normal;line-height:1.25;text-align:center}
+.flow-row .name .nm{flex-wrap:wrap}
+@media(max-width:860px){.flow-row{grid-template-columns:minmax(100px,116px) 70px minmax(20px,1fr) minmax(78px,92px);gap:7px}.flow-row .flow-status .ot-tag{font-size:9px;padding:2px 5px}}
+@media(max-width:390px){.flow-row{grid-template-columns:86px 60px minmax(16px,1fr) 72px;gap:5px}.flow-row .flow-status .ot-tag{font-size:8px;padding:2px 3px}.flow-row .name .nm{font-size:11px}}
 .flow-row .name .sub{font-size:11px;color:var(--text-3);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .flow-row .track{height:8px;background:var(--bg);border-radius:99px;overflow:hidden}
 .flow-row .bar{height:100%;border-radius:99px;background:var(--accent);transition:width var(--t) var(--ease)}
@@ -781,14 +791,16 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
         var isSub = x.indent || x.t === "sub";
         if(isSub){
           var subTxt = x.sub ? '<span class="sub">'+x.sub+'</span>' : '';
-          var statusTag = x.status ? '<span class="ot-tag '+x.statusType+'">'+x.status+'</span>' : '';
+          var statusText = x.status ? (x.statusType === "wait" ? "待季末" : "已计入") : "";
+          var statusTag = x.status ? '<div class="flow-status"><span class="ot-tag '+x.statusType+'" title="'+x.status+'">'+statusText+'</span></div>' : '<div class="flow-status"></div>';
           var minus = x.raw < 0;
           var amtCls = x.muted ? 'amt muted' : 'amt dim';
           // 明细行进度条：按应发合计为满值，扣减用红、未计入用黄、其余用蓝
           var sw = Math.min(100, Math.round(Math.abs(x.v) / max * 100));
           var barColor = x.muted ? 'var(--warn)' : (minus ? 'var(--neg)' : 'var(--accent)');
           return '<div class="flow-row sub" style="animation-delay:'+(ix*26)+'ms">'+
-                   '<div class="name"><span class="nm">└ '+x.n+statusTag+'</span>'+subTxt+'</div>'+
+                   '<div class="name"><span class="nm">└ '+x.n+'</span>'+subTxt+'</div>'+
+                   statusTag+
                    '<div class="track"><div class="bar" style="width:'+sw+'%;background:'+barColor+';opacity:.55"></div></div>'+
                    '<div class="'+amtCls+'">'+(minus?"−":"+")+fmt(x.v)+'</div>'+
                  '</div>';
@@ -797,12 +809,14 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
         var cls = x.t === "ot" ? "flow-row ot-row" : "flow-row "+x.t;
         return '<div class="'+cls+'" style="animation-delay:'+(ix*26)+'ms">'+
                  '<div class="name"><span class="nm">'+x.n+'</span>'+sub+'</div>'+
+                 '<div class="flow-status"></div>'+
                  '<div class="track"><div class="bar" style="width:'+w+'%"></div></div>'+
                  '<div class="amt">'+amt+'</div>'+
                '</div>';
       }).join("") +
       '<div class="flow-row total" style="animation-delay:'+(rows.length*26)+'ms">'+
         '<div class="name"><span class="nm">可存款</span></div>'+
+        '<div class="flow-status"></div>'+
         '<div class="track"><div class="bar" style="width:'+Math.min(100,Math.round(r.save/max*100))+'%;background:var(--pos)"></div></div>'+
         '<div class="amt">'+fmt(r.save)+'</div></div>';
     }
