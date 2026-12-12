@@ -677,44 +677,50 @@ input[type=range]::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 
       }catch(e){}
     }
     function loadSavedInputs(){
-      try{
-        var raw = "";
-        try{ raw = localStorage.getItem(INPUTS_STORE_KEY) || ""; }catch(storageError){}
-        if(!raw){
-          var prefix = INPUTS_STORE_KEY + "=";
-          var item = document.cookie.split(";").map(function(x){return x.trim();}).filter(function(x){return x.indexOf(prefix)===0;})[0];
+      var saved = null;
+      var raw = '';
+      try{ raw = localStorage.getItem(INPUTS_STORE_KEY) || ''; }catch(storageError){}
+      if(!raw){
+        try{
+          var prefix = INPUTS_STORE_KEY + '=';
+          var item = document.cookie.split(';').map(function(x){return x.trim();}).filter(function(x){return x.indexOf(prefix)===0;})[0];
           if(item) raw = decodeURIComponent(item.slice(prefix.length));
-        }
-        if(!raw) return;
-        var saved = JSON.parse(raw);
+        }catch(cookieError){}
+      }
+      if(raw){ try{ saved = JSON.parse(raw); }catch(parseError){ saved = null; } }
+      if(saved && typeof saved === 'object'){
         if(Number.isInteger(saved.payday) && saved.payday >= 1 && saved.payday <= 31) payday = saved.payday;
         monthManuallySelected = saved.monthManuallySelected === true;
         if(monthManuallySelected && Number.isInteger(saved.month) && saved.month >= 1 && saved.month <= 12){
-          $("month").value = String(saved.month);
+          $('month').value = String(saved.month);
         }else{
-          $("month").value = String(defaultPayrollMonth(new Date(), payday));
+          $('month').value = String(defaultPayrollMonth(new Date(), payday));
         }
         if(COEFS.indexOf(Number(saved.coef)) !== -1) coef = Number(saved.coef);
-        ["holidayDays","normalHours","leaveDays"].forEach(function(id, ix){
-          var key = ["holiday","normal","leave"][ix];
-          var value = Number(saved[key]);
-          if(Number.isFinite(value) && value >= 0) $(id).value = String(value);
+        [['holidayDays','holiday'],['normalHours','normal'],['leaveDays','leave']].forEach(function(pair){
+          var value = Number(saved[pair[1]]);
+          if(Number.isFinite(value) && value >= 0) $(pair[0]).value = String(value);
         });
-        // 平时加班时数独立备份，主记录异常或旧记录覆盖时仍可恢复。
-        try{
-          var savedNormal = localStorage.getItem(NORMAL_HOURS_STORE_KEY);
-          if(savedNormal === null){
-            var normalPrefix = NORMAL_HOURS_STORE_KEY + "=";
-            var normalCookie = document.cookie.split(";").map(function(x){return x.trim();}).filter(function(x){return x.indexOf(normalPrefix)===0;})[0];
+      }else{
+        $('month').value = String(defaultPayrollMonth(new Date(), payday));
+      }
+      // If the main record is missing or damaged, still attempt the dedicated overtime-hours backup.
+      var currentNormal = saved ? Number(saved.normal) : NaN;
+      if(!Number.isFinite(currentNormal) || currentNormal < 0){
+        var savedNormal = null;
+        try{ savedNormal = localStorage.getItem(NORMAL_HOURS_STORE_KEY); }catch(normalStorageError){}
+        if(savedNormal === null || savedNormal === ''){
+          try{
+            var normalPrefix = NORMAL_HOURS_STORE_KEY + '=';
+            var normalCookie = document.cookie.split(';').map(function(x){return x.trim();}).filter(function(x){return x.indexOf(normalPrefix)===0;})[0];
             if(normalCookie) savedNormal = decodeURIComponent(normalCookie.slice(normalPrefix.length));
-          }
-          var normalValue = Number(savedNormal);
-          if(savedNormal !== null && Number.isFinite(normalValue) && normalValue >= 0) $("normalHours").value = String(normalValue);
-        }catch(normalStorageError){}
-        $("coefRange").value = String(COEFS.indexOf(coef));
-      }catch(e){}
+          }catch(normalCookieError){}
+        }
+        var normalValue = Number(savedNormal);
+        if(savedNormal !== null && savedNormal !== '' && Number.isFinite(normalValue) && normalValue >= 0){ $('normalHours').value = String(normalValue); }
+      }
+      $('coefRange').value = String(COEFS.indexOf(coef));
     }
-
     /* 主渲染：输入变化即调用内核计算并刷新全部视图 */
     function render(){
       var i = inputs();
